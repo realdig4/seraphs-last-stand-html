@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seraph's Last Stand - Sprite Version</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #111;
+            color: white;
+            font-family: 'Press Start 2P', monospace;
+            user-select: none;
+            cursor: none;
+        }
+        #gameCanvas {
+            display: block;
+            position: absolute; /* Canvas for background drawing */
+            top: 0;
+            left: 0;
+            image-rendering: pixelated; 
+            z-index: 10;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+            display: flex;
+            gap: 20px;
+            font-size: 16px;
+            text-shadow: 2px 2px 0 #000;
+            z-index: 50; /* Above everything else */
+        }
+        .stat-box {
+            background: rgba(0,0,0,0.7);
+            padding: 12px;
+            border: 2px solid #fff;
+            box-shadow: 4px 4px 0 #000;
+        }
+        
+        /* --- MENU STYLES --- */
+        #main-menu, #card-selection, #game-over, #loading-screen {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background: transparent; /* Background drawn on canvas */
+            z-index: 20;
+            cursor: default;
+            transition: opacity 0.5s;
+        }
+        #main-menu {
+            display: flex;
+        }
+        #menu-content {
+            position: relative;
+            z-index: 30;
+            text-align: center;
+            top: -5vh; 
+        }
+        
+        /* Sidebar Icons */
+        #sidebar-icons {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 35;
+        }
+        .sidebar-icon {
+            width: 40px;
+            height: 40px;
+            border: 2px solid white;
+            cursor: pointer;
+            image-rendering: pixelated;
+            background-color: black;
+            box-shadow: 2px 2px 0 #fff;
+            transition: transform 0.1s;
+        }
+        .sidebar-icon:hover {
+            transform: scale(1.1);
+        }
+
+        /* Item Selection Boxes (Buttons) */
+        .item-selector {
+            margin: 10px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 300px;
+        }
+        .item-button-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            cursor: pointer;
+        }
+        
+        /* Menu Arrow Buttons (SVG for pixel look) */
+        .selector-arrow {
+            width: 30px;
+            height: 35px; /* Match item button height */
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .selector-arrow:hover svg {
+            fill: #aaa;
+        }
+        .selector-arrow svg {
+            width: 10px;
+            height: 10px;
+            fill: white;
+            stroke: white;
+            image-rendering: pixelated;
+        }
+
+        /* Fixed Button Style */
+        .item-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 240px;
+            height: 35px;
+            background: black;
+            color: white;
+            font-size: 12px;
+            position: relative;
+            margin: 0 5px;
+            /* Using simpler border matching the look, which was the issue */
+            border: 2px solid white;
+        }
+        .item-description {
+            font-size: 8px;
+            color: #ccc;
+            margin-top: 5px;
+            line-height: 1.2;
+            height: 20px;
+        }
+
+        /* Player Sprite and Start Button */
+        #player-sprite-menu-container {
+            margin: 20px 0 0 0;
+            height: 100px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #player-sprite-menu {
+            display: none; 
+        }
+        
+        /* Start Button */
+        #start-button {
+            padding: 10px 40px;
+            font-size: 20px;
+            font-family: 'Press Start 2P', monospace;
+            cursor: pointer;
+            background: black;
+            color: white;
+            border: 4px solid white; 
+            margin-top: 50px;
+            box-shadow: 6px 6px 0 #fff;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        #start-button:active {
+            transform: translate(4px, 4px);
+            box-shadow: 2px 2px 0 #fff;
+        }
+        
+        /* Footer Text */
+        #footer-text {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 10px;
+            opacity: 0.7;
+            z-index: 30;
+        }
+
+        /* --- CARD SELECTION SCALING FIX --- */
+        #card-selection { 
+            pointer-events: none; 
+            opacity: 0; 
+            background: rgba(0,0,0,0.9); 
+            display: flex; /* Ensure it uses flex layout for centering */
+            flex-direction: column;
+        }
+        #card-selection.active { 
+            pointer-events: auto; 
+            opacity: 1; 
+        }
+        
+        #card-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        /* New Reroll/Option Bar Styling */
+        #card-options-bar {
+            margin-top: 20px;
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+        .reroll-button {
+            padding: 10px 20px;
+            font-size: 14px;
+            font-family: 'Press Start 2P', monospace;
+            cursor: pointer;
+            background: #2c3e50; /* Dark blue/grey */
+            color: white;
+            border: 2px solid #fff; 
+            box-shadow: 4px 4px 0 #000;
+        }
+        .reroll-button:disabled {
+            background: #34495e;
+            color: #7f8c8d;
+            cursor: not-allowed;
+            box-shadow: 2px 2px 0 #000;
+        }
+
+        .card {
+            width: 250px; /* Increased card width */
+            height: 350px; /* Increased card height */
+            background: #2a2a2a;
+            border: 4px solid #fff;
+            padding: 15px; /* Adjusted padding */
+            cursor: pointer;
+            transition: transform 0.1s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            position: relative;
+            box-shadow: 6px 6px 0 #000;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            background: #333;
+        }
+        .card img {
+            width: 120px; /* Increased icon size */
+            height: 120px; /* Increased icon size */
+            margin: 20px 0;
+            image-rendering: pixelated;
+        }
+        .card-title { font-size: 16px; margin-bottom: 10px; line-height: 1.4; height: 40px; display: flex; align-items: center; justify-content: center; }
+        .card-desc { font-size: 12px; color: #ccc; line-height: 1.4; flex-grow: 1; display: flex; align-items: center; }
+        .card-rarity { font-size: 10px; margin-top: 10px; opacity: 0.8; }
+        
+        /* --- Rarity Colors --- */
+        .card.uncommon {
+            border-color: #2ecc71; /* Bright Green border */
+            box-shadow: 6px 6px 0 #2ecc71; /* Green shadow */
+        }
+        .card.uncommon .card-rarity {
+            color: #2ecc71;
+        }
+        
+        .card.epic {
+            border-color: #ff00ff; /* Bright Pink border */
+            box-shadow: 6px 6px 0 #ff00ff; /* Pink shadow */
+        }
+        .card.epic .card-rarity {
+            color: #ff00ff;
+        }
+        
+        .card.ascension { 
+            border-color: #f1c40f; /* Gold border for highest tier */
+            box-shadow: 6px 6px 0 #f1c40f; /* Gold shadow */
+        }
+        .card.ascension .card-rarity {
+            color: #f1c40f;
+        }
+        /* ----------------------- */
+
+
+        #game-over, #loading-screen {
+            background: rgba(0,0,0,0.9);
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading-screen">
+        <h1 style="margin-bottom: 20px;">LOADING...</h1>
+        <div id="loading-progress" style="color: #888;">0%</div>
+    </div>
+    
+    <!-- Canvas for drawing the game environment/background -->
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- Audio Container - Used to hold preloaded <audio> elements -->
+    <div id="audio-container" style="display: none;"></div>
+
+    <!-- --- MAIN MENU SCREEN --- -->
+    <div id="main-menu" style="display: none;">
+        <div id="sidebar-icons">
+            <img src="./sprites/Credits.png" class="sidebar-icon" title="Codex">
+            <img src="./sprites/Credits.png" class="sidebar-icon mt-8" title="Stats">
+            <div class="sidebar-icon text-center text-xl pt-1">?</div>
+            <img src="./sprites/Options.png" class="sidebar-icon" title="Options">
+        </div>
+
+        <!-- Menu Content -->
+        <div id="menu-content">
+            <!-- Title is drawn in canvas -->
+
+            <!-- Hat Selector -->
+            <div id="hat-selector" class="item-selector">
+                <div class="item-button-container">
+                    <button class="selector-arrow" onclick="cycleSelection('hat', -1)">
+                        <svg viewBox="0 0 16 16"><polygon points="12,2 4,8 12,14" transform="scale(-1, 1) translate(-16, 0)" /></svg>
+                    </button>
+                    <div id="hat-button" class="item-button"></div>
+                    <button class="selector-arrow" onclick="cycleSelection('hat', 1)">
+                        <svg viewBox="0 0 16 16"><polygon points="12,2 4,8 12,14" /></svg>
+                    </button>
+                </div>
+                <div id="hat-description" class="item-description"></div>
+            </div>
+
+            <!-- Weapon Selector -->
+            <div id="weapon-selector" class="item-selector">
+                <div class="item-button-container">
+                    <button class="selector-arrow" onclick="cycleSelection('weapon', -1)">
+                        <svg viewBox="0 0 16 16"><polygon points="12,2 4,8 12,14" transform="scale(-1, 1) translate(-16, 0)" /></svg>
+                    </button>
+                    <div id="weapon-button" class="item-button"></div>
+                    <button class="selector-arrow" onclick="cycleSelection('weapon', 1)">
+                        <svg viewBox="0 0 16 16"><polygon points="12,2 4,8 12,14" /></svg>
+                    </button>
+                </div>
+                <div id="weapon-description" class="item-description"></div>
+            </div>
+
+            <!-- Character Sprite is drawn on Canvas -->
+            <div id="player-sprite-menu-container">
+                <img id="player-sprite-menu" src="./sprites/Hat_Wizard.png" alt="Player">
+            </div>
+            
+            <!-- Start Button -->
+            <button id="start-button" onclick="startGame()">Start</button>
+            
+        </div>
+        
+        <div id="footer-text">v4.0</div>
+    </div>
+    <!-- -------------------------- -->
+
+
+    <div id="ui-layer" style="display: none;">
+        <div class="stat-box">WAVE <span id="wave-disp" style="color: #ffff00;">1</span></div>
+        <div class="stat-box">HP <span id="hp-disp">100</span>/<span id="max-hp-disp">100</span></div>
+        <div class="stat-box">SOULS <span id="souls-disp" style="color: #ff00ff;">0</span></div> <!-- NEW SOULS DISPLAY -->
+    </div>
+
+    <!-- Card Selection and Game Over screens remain below the canvas -->
+    <div id="card-selection">
+        <h1 style="margin-bottom: 30px; text-shadow: 4px 4px 0 #000;">CHOOSE BLESSING</h1>
+        
+        <div id="card-container"></div>
+        
+        <!-- NEW REROLL BAR -->
+        <div id="card-options-bar">
+            <button class="reroll-button" id="reroll-button" onclick="rerollCards()">REROLL (5 SOULS)</button>
+        </div>
+    </div>
+
+    <div id="game-over">
+        <h1 style="color: #e74c3c; text-shadow: 4px 4px 0 #000; font-size: 40px; margin-bottom: 30px;">YOU DIED</h1>
+        <p>WAVE REACHED: <span id="final-wave" style="color: yellow;">0</span></p>
+        <button onclick="restartGame()">TRY AGAIN</button>
+    </div>
+
+<script>
+/** * ASSET CONFIGURATION 
+ * Maps logical entities to files in /sprites/ and /audio/
+ */
+const ASSETS_PATH = "./sprites/";
+const AUDIO_PATH = "./audio/";
+
+const IMAGE_FILES = {
+  // Core Entities (Updated to use provided names/levels)
+  cursor: "Cursor.png",
+  
+  // Weak Melee (Ground)
+  melee_weak_1: "Weak_melee.png",
+  melee_weak_2: "Weak_melee_lvl2.png",
+  melee_weak_3: "Weak_melee_lvl3.png",
+
+  // Weak Ranged (Flying)
+  ranged_weak_1: "Weak_ranged.png",
+  ranged_weak_2: "Weak_ranged_lvl2.png", // New
+  ranged_weak_3: "Weak_ranged_lvl3.png", // New
+  ranged_weak_4: "Weak_ranged_lvl4.png", // New
+
+  // Medium Ranged (Flying/Elite)
+  ranged_medium_1: "Medium_ranged.png", // New
+  ranged_medium_2: "Medium_ranged_lvl2.png", // New
+  ranged_medium_3: "Medium_ranged_lvl3.png", // New
+
+  // Cannon (Elite/Boss)
+  cannon_1: "Cannon.png",
+  cannon_2: "Cannon_lvl2.png", // New
+  cannon_3: "Cannon_lvl3.png", // New
+
+  // Player & Menu Assets 
+  player: "MainChar.png",
+  player_menu_base: "MainChar.png", 
+  hat_wizard: "Hat_Wizard.png", 
+  hat_challenger: "Hat_Challenger.png", 
+  hat_helmet: "Hat_Helmet.png", 
+  
+  // === STAFF SPRITE FILES ===
+  staff_normal: "normal_staff.png",
+  staff_emerald: "homing_staff.png",
+  staff_trident: "triple_staff.png",
+  staff_boom: "boom_staff.png", 
+  staff_thunder: "thunder_staff.png",
+  staff_frozen: "frozen_staff.png",
+  staff_rainbow: "rainbow_staff.png", 
+  // ==============================
+
+  game_title: "GameName.png", 
+  pixel_title_bg: "PixelTitle.png", 
+  ui_options: "Options.png",
+  ui_credits: "Credits.png",
+  ui_square: "StretchySquare.png", 
+  
+  // New Scenario Assets
+  scenario_tiles: "spr_cenario_tiles.png", 
+  ground: "Ground.png",
+
+  // Projectiles & Effects
+  projectile: "Projectile.png",
+  lightning: "Thunderbol.png", 
+  skull: "SkullEnding.png",
+
+  // Card Icons (Based on new list)
+  icon_damage: "Catalyst.png",
+  icon_crit: "Eyesight.png",
+  icon_hp: "Growth.png",
+  icon_jump: "Impulse.png",
+  icon_heal: "Renew.png",
+  icon_atkspd: "Resonance.png",
+  icon_speed: "Swift.png",
+  icon_pierce: "Stability.png",
+  icon_size: "Charge.png",
+  icon_leech: "Leech.png",
+  icon_shield: "Barrier.png",
+  icon_luck: "Luck.png",
+  icon_wisp: "Willowisp.png",
+  icon_defense: "Resist.png", // Using Barrier for Resist/Defense
+  icon_soul: "Soul.png", // Placeholder
+  icon_frag: "Fragmentation.png", // Placeholder
+  icon_friction: "Friction.png", // Placeholder
+  icon_cloak: "Cloak.png", // Placeholder
+  icon_orb: "Orb.png", // Placeholder
+  icon_rage: "Rage.png", // Placeholder
+  icon_shrink: "Shrink.png", // Placeholder
+  icon_bolt: "Thunderbol.png",
+  icon_appraisal: "Appraisal.png", // Placeholder
+  icon_cold: "Cold.png", // Placeholder
+  icon_focus: "Focus.png", // Placeholder
+  icon_overheat: "Overheat.png", // Placeholder
+  icon_tome: "Tome.png", // Placeholder
+  icon_wound: "Wound.png", // Placeholder
+  icon_revive: "Revive.png", // Placeholder
+
+  // Fallback
+  icon_default: "Unknown.png"
+};
+
+/** --- AUDIO CONFIGURATION (All files in /audio/) --- */
+const AUDIO_FILES = {
+    // Sound Effects
+    buttonSelect: "ButtonSelectSfx.wav",
+    buttonClick: "ButtonClickSfx.wav",
+    endRound: "EndRound.wav",
+    playerHit: "PlayerHit.wav",
+    thunderbolt: "Thunderbolt.wav",
+    walk: "Walk.wav",
+    projHomingHit: "projectile_homing_hit.wav",
+    projLaunchPlayer: "projectile_launch_player.wav",
+    shieldAppear: "ShieldAppear.wav",
+    spitFireball: "SpitFireball.wav",
+    monster1Death: "monster1_death.wav",
+    monster2Death: "mosnter2_death.wav", 
+    monster3Death: "mosnter3_death.wav", 
+    projExplode: "projectile_explode.wav",
+    projHitMonster: "projectile_hit_monster.wav",
+    projLaunch: "projectile_launch.wav",
+    shieldBreak: "ShieldBreak.wav",
+    pickupRelic: "PickUpRelic.wav",
+
+    // Music/Loops
+    divineRetribution1: "Divine Retribution - part 1.wav",
+    divineRetribution2: "Divine Retribution - part 2.wav",
+    theLastTower: "The Last Tower.wav",
+    beam: "Beam.wav",
+    lunarLoop1: "Lunar Loop - part 1.wav",
+    lunarLoop2: "Lunar Loop - part 2.wav",
+    shopBG: "ShopBG.wav",
+    thisIsTheEnd1: "This is the end - part 1.wav",
+    thisIsTheEnd2: "This is the end - part 2.wav",
+    transcend: "Transcend.wav",
+    wraiths1: "Wraiths - part 1.wav",
+    wraiths2: "Wraiths - part 2.wav",
+    sandstorm: "Sandstorm.wav",
+};
+/** ---------------------------------------------------- */
+
+
+/** --- HAT & WEAPON CONFIGURATION --- */
+
+const HATS = [
+    { name: "Wizard's Hat", sprite: "hat_wizard", desc: "A cool pointy hat. Grants +1 pierce.", stats: { pierce: 1 } },
+    { name: "Challenger Hat", sprite: "hat_challenger", desc: "A hat for the brave. Grants +20% movement speed.", stats: { speedMult: 1.2 } },
+    { name: "Iron Helmet", sprite: "hat_helmet", desc: "A heavy helmet. Grants +10 Max HP.", stats: { maxHp: 10 } },
+];
+
+const WEAPONS = [
+    { name: "Wizard's Staff", sprite: "staff_normal", desc: "Shoots a projectile in a straight line.", type: "straight", stats: { damage: 0, attackSpeedMult: 1 } },
+    { name: "Emerald Staff", sprite: "staff_emerald", desc: "Shoots homing projectiles and has higher attack speed but deals half damage.", type: "homing", stats: { damage: -5, attackSpeedMult: 0.6 } },
+    { name: "Trident", sprite: "staff_trident", desc: "Shoots 3 projectiles in an angle.", type: "triple", stats: { damage: -2, attackSpeedMult: 1.2 } },
+    { name: "Boomstaff", sprite: "staff_boom", desc: "Shoots explosive projectiles.", type: "explosive", stats: { damage: 5, attackSpeedMult: 1.5 } },
+    { name: "Thunder Staff", sprite: "staff_thunder", desc: "Calls a thunderbolt from above.", type: "thunder", stats: { damage: 0, attackSpeedMult: 1 } },
+    { name: "Frozen Tip", sprite: "staff_frozen", desc: "Projectiles pierce through enemies.", type: "pierce", stats: { damage: 0, pierce: 3, attackSpeedMult: 1 } },
+    { name: "Rainbow Staff", sprite: "staff_rainbow", desc: "Shoots random projectiles.", type: "random", stats: { damage: 0, attackSpeedMult: 0.75 } },
+];
+
+let currentHatIndex = 0;
+let currentWeaponIndex = 0;
+
+let selectedHat = HATS[currentHatIndex];
+let selectedWeapon = WEAPONS[currentWeaponIndex];
+
+
+const ASSETS = {};
+let totalImages = Object.keys(IMAGE_FILES).length;
+let totalAudio = Object.keys(AUDIO_FILES).length;
+let totalAssets = totalImages + totalAudio;
+let loadedCount = 0;
+
+function loadAssets(callback) {
+    if (totalAssets === 0) {
+        callback();
+        return;
+    }
+
+    // --- 1. Load Images ---
+    for (const [key, filename] of Object.entries(IMAGE_FILES)) {
+        const img = new Image();
+        img.src = ASSETS_PATH + filename;
+        
+        img.onload = () => {
+            loadedCount++;
+            updateLoading();
+            if (loadedCount >= totalAssets) callback();
+        };
+        
+        img.onerror = () => {
+            console.warn(`Failed to load image asset: ${filename}. Using fallback.`);
+            img.isBroken = true; 
+            loadedCount++;
+            updateLoading();
+            if (loadedCount >= totalAssets) callback();
+        };
+        
+        ASSETS[key] = img;
+    }
+
+    // --- 2. Load Audio ---
+    const audioContainer = document.getElementById('audio-container');
+
+    for (const [key, filename] of Object.entries(AUDIO_FILES)) {
+        const audio = new Audio();
+        audio.src = AUDIO_PATH + filename;
+        audio.preload = 'auto'; // Request the browser to load the file
+        audio.volume = 0.5; // Default volume for all sounds
+        
+        audio.oncanplaythrough = () => {
+            loadedCount++;
+            updateLoading();
+            // Remove the event listener to prevent duplicate counting
+            audio.oncanplaythrough = null; 
+            if (loadedCount >= totalAssets) callback();
+        };
+
+        audio.onerror = () => {
+             console.error(`Failed to load audio asset: ${filename}`);
+             loadedCount++;
+             updateLoading();
+             if (loadedCount >= totalAssets) callback();
+        };
+
+        ASSETS[key] = audio;
+        // Optionally append to the hidden container to help ensure loading starts
+        audioContainer.appendChild(audio); 
+    }
+}
+
+function updateLoading() {
+    const pct = Math.floor((loadedCount / totalAssets) * 100);
+    const el = document.getElementById('loading-progress');
+    if(el) el.innerText = pct + "%";
+    if (pct >= 100) {
+        const screen = document.getElementById('loading-screen');
+        if(screen) screen.style.display = 'none';
+        document.getElementById('main-menu').style.display = 'flex';
+        showMainMenu(); // Show menu after loading
+    }
+}
+
+/** * AUDIO UTILITY FUNCTION 
+ * Resets playback and plays the sound effect.
+ */
+function playSound(key, loop = false, volume = 0.5) {
+    const audio = ASSETS[key];
+    if (audio) {
+        // Stop any currently playing instance and reset to the start
+        audio.pause();
+        audio.currentTime = 0; 
+        audio.loop = loop;
+        audio.volume = volume;
+        // Playing audio must be wrapped in a try/catch for modern browser policies
+        audio.play().catch(e => {
+            // This is often triggered when a user hasn't interacted with the page yet.
+            // A common workaround is playing a muted sound on first click.
+            // console.warn("Audio playback failed (usually due to user interaction policy):", e.message);
+        });
+        return audio;
+    } else {
+        console.warn(`Audio key not found: ${key}`);
+        return null;
+    }
+}
+
+
+/** GAME DATA */
+const RARITY = { 
+    COMMON: 'Common', 
+    UNCOMMON: 'Uncommon', 
+    EPIC: 'Epic', 
+    ASCENDED: 'Ascension' 
+};
+
+// --- NEW CARD DEFINITIONS ---
+const CARDS_DB = [
+    // --------------------------------------------------------------------------------
+    // COMMON CARDS
+    // --------------------------------------------------------------------------------
+    { name: "Catalyst", icon: 'icon_damage', rarity: RARITY.COMMON, desc: "Projectile Damage +2", effect: (p) => p.damage += 2, baseName: "Catalyst" },
+    { name: "Eyesight", icon: 'icon_crit', rarity: RARITY.COMMON, desc: "Critical Chance +5%", effect: (p) => p.critChance += 0.05, baseName: "Eyesight" },
+    { name: "Growth", icon: 'icon_hp', rarity: RARITY.COMMON, desc: "Max. HP +10", effect: (p) => { p.maxHp += 10; p.hp += 10; }, baseName: "Growth" },
+    { name: "Impulse", icon: 'icon_jump', rarity: RARITY.COMMON, desc: "Jump Height +30%", effect: (p) => p.jumpForce *= 1.3, baseName: "Impulse" },
+    { name: "Renew", icon: 'icon_heal', rarity: RARITY.COMMON, desc: "Heal to Max. HP", effect: (p) => p.hp = p.maxHp, baseName: "Renew" },
+    { name: "Resist", icon: 'icon_defense', rarity: RARITY.COMMON, desc: "Defense +4%", effect: (p) => p.defense += 0.04, baseName: "Resist" }, // New Stat
+    { name: "Resonance", icon: 'icon_atkspd', rarity: RARITY.COMMON, desc: "Atk Speed +12%", effect: (p) => p.attackSpeed *= 0.88, baseName: "Resonance" },
+    { name: "Souls", icon: 'icon_soul', rarity: RARITY.COMMON, desc: "Chance to drop soul orb 1%", effect: (p) => p.soulDropChance += 0.01, baseName: "Souls" }, // New Stat/Effect
+    { name: "Stability", icon: 'icon_pierce', rarity: RARITY.COMMON, desc: "Projectile pierce +1", effect: (p) => p.pierce += 1, baseName: "Stability" }, // Changed text from "exploding" to "pierce"
+    { name: "Swift", icon: 'icon_speed', rarity: RARITY.COMMON, desc: "Movement Speed +20%", effect: (p) => p.speed *= 1.2, baseName: "Swift" },
+
+    // --------------------------------------------------------------------------------
+    // UNCOMMON CARDS
+    // --------------------------------------------------------------------------------
+    { name: "Catalyst+", icon: 'icon_damage', rarity: RARITY.UNCOMMON, desc: "Projectile Damage +4", effect: (p) => p.damage += 4, baseName: "Catalyst" },
+    { name: "Charge", icon: 'icon_size', rarity: RARITY.UNCOMMON, desc: "Projectile Size +20%", effect: (p) => p.projSize *= 1.2, baseName: "Charge" },
+    { name: "Cloak", icon: 'icon_cloak', rarity: RARITY.UNCOMMON, desc: "Invulnerability after taking damage +10% duration", effect: (p) => p.invulnMult += 0.1, baseName: "Cloak" }, // New Stat
+    { name: "Fragmentation", icon: 'icon_frag', rarity: RARITY.UNCOMMON, desc: "When killed, enemies release 2 weaker projectiles.", effect: (p) => p.fragmentation += 2, baseName: "Fragmentation" }, // New Stat/Effect
+    { name: "Friction", icon: 'icon_friction', rarity: RARITY.UNCOMMON, desc: "For every meter you run, 1 explosive projectile is launched.", effect: (p) => p.frictionProj += 1, baseName: "Friction" }, // New Stat/Effect (Simplified)
+    { name: "Growth+", icon: 'icon_hp', rarity: RARITY.UNCOMMON, desc: "Max. HP +20", effect: (p) => { p.maxHp += 20; p.hp += 20; }, baseName: "Growth" },
+    { name: "Gush", icon: 'icon_jump', rarity: RARITY.UNCOMMON, desc: "Adds +1 Jump", effect: (p) => p.maxJumps += 1, baseName: "Gush" },
+    { name: "Leech", icon: 'icon_leech', rarity: RARITY.UNCOMMON, desc: "Life Steal of 3% Damage", effect: (p) => p.lifeSteal += 0.03, baseName: "Leech" },
+    { name: "Luck", icon: 'icon_luck', rarity: RARITY.UNCOMMON, desc: "Bigger chance to roll uncommon items", effect: (p) => p.luck += 0.1, baseName: "Luck" }, // New Stat (Adjusts card generation)
+    { name: "Orb", icon: 'icon_orb', rarity: RARITY.UNCOMMON, desc: "Dead enemies have 5% chance to drop a healing orb", effect: (p) => p.healingOrbChance += 0.05, baseName: "Orb" }, // New Stat/Effect
+    { name: "Precision", icon: 'icon_crit', rarity: RARITY.UNCOMMON, desc: "Critical deals +50% damage", effect: (p) => p.critMult += 0.5, baseName: "Precision" },
+    { name: "Rage", icon: 'icon_rage', rarity: RARITY.UNCOMMON, desc: "If under 50% HP, raises projectile damage accordingly (up to 50%)", effect: (p) => p.rageStacks += 1, baseName: "Rage" }, // New Stat/Effect (Tracks stacks)
+    { name: "Regrowth", icon: 'icon_heal', rarity: RARITY.UNCOMMON, desc: "Regenerates HP% based on the number of enemies alive (0.1% / enemy)", effect: (p) => p.hpRegenRate += 0.001, baseName: "Regrowth" }, // New Stat/Effect
+    { name: "Resonance+", icon: 'icon_atkspd', rarity: RARITY.UNCOMMON, desc: "Attack Speed +24%", effect: (p) => p.attackSpeed *= 0.76, baseName: "Resonance" },
+    { name: "Shrink", icon: 'icon_shrink', rarity: RARITY.UNCOMMON, desc: "Makes player 10% smaller", effect: (p) => p.scaleMult *= 0.9, baseName: "Shrink" }, // New Stat
+    { name: "Swift+", icon: 'icon_speed', rarity: RARITY.UNCOMMON, desc: "Movement Speed +40%", effect: (p) => p.speed *= 1.4, baseName: "Swift" },
+    { name: "Thunderbolt", icon: 'icon_bolt', rarity: RARITY.UNCOMMON, desc: "Calls 2 thunderbolts every few seconds", effect: (p) => p.thunderbolts += 2, baseName: "Thunderbolt" },
+
+    // --------------------------------------------------------------------------------
+    // EPIC CARDS
+    // --------------------------------------------------------------------------------
+    { name: "Appraisal", icon: 'icon_appraisal', rarity: RARITY.EPIC, desc: "+1 item choice from now on", effect: (p) => p.cardChoiceCount += 1, baseName: "Appraisal" }, // New Stat
+    { name: "Barrier", icon: 'icon_shield', rarity: RARITY.EPIC, desc: "Blocks damage once every few seconds", effect: (p) => p.hasBarrier = true, baseName: "Barrier" },
+    { name: "Cold", icon: 'icon_cold', rarity: RARITY.EPIC, desc: "Enemies get 1% slower every time they take damage (up to 80%)", effect: (p) => p.slows += 0.01, baseName: "Cold" }, // New Stat/Effect
+    { name: "Fragmentation+", icon: 'icon_frag', rarity: RARITY.EPIC, desc: "When killed, enemies release 6 weaker projectiles.", effect: (p) => p.fragmentation += 6, baseName: "Fragmentation" },
+    { name: "Friction+", icon: 'icon_friction', rarity: RARITY.EPIC, desc: "For every meter you run, 3 explosive projectile is launched upwards.", effect: (p) => p.frictionProj += 3, baseName: "Friction" },
+    { name: "Focus", icon: 'icon_focus', rarity: RARITY.EPIC, desc: "Gains attack speed every second you don't move. Resets every wave.", effect: (p) => p.focusStacks += 1, baseName: "Focus" }, // New Stat/Effect
+    { name: "Growth++", icon: 'icon_hp', rarity: RARITY.EPIC, desc: "Max. HP +40", effect: (p) => { p.maxHp += 40; p.hp += 40; }, baseName: "Growth" },
+    { name: "Leech+", icon: 'icon_leech', rarity: RARITY.EPIC, desc: "Life Steal of 9% Damage", effect: (p) => p.lifeSteal += 0.09, baseName: "Leech" },
+    { name: "Overheat", icon: 'icon_overheat', rarity: RARITY.EPIC, desc: "Your body deals 40 damage on contact", effect: (p) => p.bodyDamage += 40, baseName: "Overheat" }, // New Stat
+    { name: "Thunderbolt+", icon: 'icon_bolt', rarity: RARITY.EPIC, desc: "Calls 6 thunderbolts every few seconds", effect: (p) => p.thunderbolts += 6, baseName: "Thunderbolt" },
+    { name: "Tome", icon: 'icon_tome', rarity: RARITY.EPIC, desc: "New common items (white) you pick up are 35% more effective", effect: (p) => p.tomeStacks += 1, baseName: "Tome" }, // New Stat/Effect
+    { name: "Will-O-Wisp", icon: 'icon_wisp', rarity: RARITY.EPIC, desc: "Summons a wisp that inherits half your attack damage and speed", effect: (p) => spawnWisp(p), baseName: "Will-O-Wisp" },
+    { name: "Wound", icon: 'icon_wound', rarity: RARITY.EPIC, desc: "Dealing damage applies bleeding to the enemy (DOT)", effect: (p) => p.woundStacks += 1, baseName: "Wound" }, // New Stat/Effect
+
+    // --------------------------------------------------------------------------------
+    // ASCENSION CARDS (Requires: Base Name, Count)
+    // --------------------------------------------------------------------------------
+    { name: "Absorbent", icon: 'icon_cloak', rarity: RARITY.ASCENDED, req: "Cloak", count: 4, desc: "Invulnerable projectiles heal 1 HP. Get 4 stacks of Cloak.", effect: (p) => { p.invulnHeal = true; p.invulnMult += 0.1 * 4; }, baseName: "Absorbent" },
+    { name: "Anti-Aircraft", icon: 'icon_friction', rarity: RARITY.ASCENDED, req: "Friction", count: 10, desc: "Larger explosion area of friction projectiles. Get 10 stacks of Friction.", effect: (p) => { p.frictionExplosionSize = 1.5; p.frictionProj += 1 * 10; }, baseName: "Anti-Aircraft" },
+    { name: "Avenger", icon: 'icon_rage', rarity: RARITY.ASCENDED, req: "Rage", count: 5, desc: "If you would die, instead kill half of the enemies and heal half of your hp. (5 wave CD). Get 5 stacks of Rage.", effect: (p) => { p.hasRevive = true; p.rageStacks += 5; }, baseName: "Avenger" },
+    { name: "Blessed", icon: 'icon_luck', rarity: RARITY.ASCENDED, req: "Luck", count: 5, desc: "5% Chance of finding epic items. Get 5 stacks of Luck.", effect: (p) => p.luck += 0.1 * 5, baseName: "Blessed" },
+    { name: "Bloody Mage", icon: 'icon_wound', rarity: RARITY.ASCENDED, req: "Wound", count: 3, desc: "Bleeding deals damage faster. Get 3 stacks of Wound.", effect: (p) => p.woundStacks += 3, baseName: "Bloody Mage" },
+    { name: "Bulldozer", icon: 'icon_speed', rarity: RARITY.ASCENDED, req: "Swift", count: 8, desc: "Pushes enemies away with your body. Get 8 stacks of Swift.", effect: (p) => { p.pushback = 1; p.speed *= 1.2 * 8; }, baseName: "Bulldozer" },
+    { name: "Bunker", icon: 'icon_focus', rarity: RARITY.ASCENDED, req: "Focus", count: 3, desc: "Gains +4 armor every second you don't move up to 95. Resets every wave. Get 3 stacks of Focus.", effect: (p) => p.focusStacks += 3, baseName: "Bunker" },
+    { name: "Burning Man", icon: 'icon_overheat', rarity: RARITY.ASCENDED, req: "Overheat", count: 3, desc: "Deals your body damage every 2 seconds on a circle around you. Get 3 stacks of Overheat.", effect: (p) => p.bodyDamage += 40 * 3, baseName: "Burning Man" },
+    { name: "Colossus", icon: 'icon_hp', rarity: RARITY.ASCENDED, req: "Growth", count: 15, desc: "HP is doubled, size is doubled. Get 15 stacks of Growth.", effect: (p) => { p.maxHp *= 2; p.hp = p.maxHp; p.scaleMult *= 2; }, baseName: "Colossus" },
+    { name: "Comet", icon: 'icon_jump', rarity: RARITY.ASCENDED, req: "Impulse", count: 5, desc: "After dropping from a jump, deal area damage based on the distance of your drop. Get 5 stacks of Impulse.", effect: (p) => p.jumpForce *= 1.3 * 5, baseName: "Comet" },
+    { name: "Dealer", icon: 'icon_appraisal', rarity: RARITY.ASCENDED, req: "Appraisal", count: 4, desc: "You can reroll for free. Get 4 stacks of Appraisal.", effect: (p) => p.cardChoiceCount += 4, baseName: "Dealer" },
+    { name: "Desperate", icon: 'icon_heal', rarity: RARITY.ASCENDED, req: "Renew", count: 5, desc: "Heals back to full HP at the beginning of every wave. Pick Renew 5 times.", effect: (p) => p.hasWaveHeal = true, baseName: "Desperate" },
+    { name: "Enchanter", icon: 'icon_wisp', rarity: RARITY.ASCENDED, req: "Will-O-Wisp", count: 4, desc: "Wisps now shoot at the direction you're aiming. Get 4 stacks of Will-O-Wisp.", effect: (p) => { p.wispAim = true; for(let i=0; i<4; i++) spawnWisp(p); }, baseName: "Enchanter" },
+    { name: "Exorcist", icon: 'icon_soul', rarity: RARITY.ASCENDED, req: "Souls", count: 6, desc: "A soul beam is released when you pick up a soul orb. Get 6 stacks of Souls.", effect: (p) => p.soulDropChance += 0.01 * 6, baseName: "Exorcist" },
+    { name: "Freezer", icon: 'icon_cold', rarity: RARITY.ASCENDED, req: "Cold", count: 3, desc: "Can now slow enemies up to 100%. When this happens, damage from any source has a 1% chance to insta kill the enemy. Get 3 stacks of Cold.", effect: (p) => p.slows += 0.01 * 3, baseName: "Freezer" },
+    { name: "Flying Sorcerer", icon: 'icon_jump', rarity: RARITY.ASCENDED, req: "Gush", count: 5, desc: "You can jump as much as you want. Get 5 stacks of Gush.", effect: (p) => p.maxJumps = Infinity, baseName: "Flying Sorcerer" },
+    { name: "Gnome", icon: 'icon_shrink', rarity: RARITY.ASCENDED, req: "Shrink", count: 5, desc: "Enemy projectiles have 33% chance to miss. Get 5 stacks of Shrink", effect: (p) => p.scaleMult *= 0.9 ** 5, baseName: "Gnome" },
+    { name: "God of Thunder", icon: 'icon_bolt', rarity: RARITY.ASCENDED, req: "Thunderbolt", count: 10, desc: "Your thunderbolts deal 3x more damage. Get 10 stacks of Thunderbolt.", effect: (p) => { p.thunderboltMult = 3; p.thunderbolts += 2 * 10; }, baseName: "God of Thunder" },
+    { name: "Hoarder", icon: 'icon_orb', rarity: RARITY.ASCENDED, req: "Orb", count: 5, desc: "Healing orbs you pick up give your next attack a charge (can stack). Get 5 stacks of Orb.", effect: (p) => p.healingOrbChance += 0.05 * 5, baseName: "Hoarder" },
+    { name: "Marksman", icon: 'icon_crit', rarity: RARITY.ASCENDED, req: "Eyesight", count: 6, desc: "Your first hit is always a critical. Get 6 stacks of Eyesight.", effect: (p) => p.critChance += 0.05 * 6, baseName: "Marksman" },
+    { name: "Nerd", icon: 'icon_tome', rarity: RARITY.ASCENDED, req: "Tome", count: 4, desc: "Receive a random common card every wave. Get 4 stacks of Tome.", effect: (p) => p.tomeStacks += 4, baseName: "Nerd" },
+    { name: "Pac-Man", icon: 'icon_pierce', rarity: RARITY.ASCENDED, req: "Stability", count: 5, desc: "Projectiles pass through enemy projectiles, increasing damage. Get 5 stacks of Stability.", effect: (p) => p.pierce += 5, baseName: "Pac-Man" },
+    { name: "Plague Spreader", icon: 'icon_heal', rarity: RARITY.ASCENDED, req: "Regrowth", count: 5, desc: "Removes 1% HP from all your enemies every 1 second. Get 5 stacks of Regrowth.", effect: (p) => p.hpRegenRate += 0.001 * 5, baseName: "Plague Spreader" },
+    { name: "Protector", icon: 'icon_shield', rarity: RARITY.ASCENDED, req: "Barrier", count: 3, desc: "When your shield breaks, shoot projectiles all around you. Get 3 stacks of Barrier.", effect: (p) => p.hasBarrier = true, baseName: "Protector" },
+    { name: "RAM Destroyer", icon: 'icon_frag', rarity: RARITY.ASCENDED, req: "Fragmentation", count: 10, desc: "Fragmentation bullets decay less. Get 10 stacks of Fragmentation.", effect: (p) => p.fragmentation += 2 * 10, baseName: "RAM Destroyer" },
+    { name: "Sadistic", icon: 'icon_defense', rarity: RARITY.ASCENDED, req: "Resist", count: 6, desc: "Damage the attacker back. Get 6 stacks of Resist.", effect: (p) => p.defense += 0.04 * 6, baseName: "Sadistic" },
+    { name: "Speculator", icon: 'icon_crit', rarity: RARITY.ASCENDED, req: "Precision", count: 5, desc: "Can deal super critical hits. Get 5 stacks of Precision.", effect: (p) => p.critMult += 0.5 * 5, baseName: "Speculator" },
+    { name: "Streamer", icon: 'icon_atkspd', rarity: RARITY.ASCENDED, req: "Resonance", count: 8, desc: "Shoots a beam from your staff that deals damage based on attack speed. Get 8 stacks of Resonance.", effect: (p) => p.attackSpeed *= 0.88 ** 8, baseName: "Resonance" },
+    { name: "Tryhard", icon: 'skull', rarity: RARITY.ASCENDED, req: "Catalyst", count: 20, desc: "Does absolutely nothing. Get 20 stacks of Catalyst.", effect: (p) => p.damage += 2 * 20, baseName: "Tryhard" },
+    { name: "Vampire", icon: 'icon_leech', rarity: RARITY.ASCENDED, req: "Leech", count: 12, desc: "Half of all your damage returns as HP. Get 12 stacks of Leech.", effect: (p) => p.lifeSteal += 0.03 * 12, baseName: "Vampire" },
+    { name: "White Dwarf", icon: 'icon_size', rarity: RARITY.ASCENDED, req: "Charge", count: 5, desc: "Projectile size returns to normal. Projectile hits ground/walls become a black hole. Get 5 stacks of Charge.", effect: (p) => p.projSize *= 1.2 ** 5, baseName: "White Dwarf" }, // Simplified effect (Black Hole not implemented)
+];
+
+// Map card name to the full object for quick lookup
+const CARD_MAP = CARDS_DB.reduce((map, card) => {
+    map[card.name] = card;
+    return map;
+}, {});
+// --- END NEW CARD DEFINITIONS ---
+
+/** ENGINE */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+// New constants for sprite sizing
+const PLAYER_SPRITE_SIZE = 64; // Base sprite size for in-game drawing
+const WEAPON_SPRITE_WIDTH = 100;
+const WEAPON_SPRITE_HEIGHT = 15;
+
+
+function resize() {
+/* ... (rest of resize remains the same) ... */
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    ctx.imageSmoothingEnabled = false;
+    
+    // Recalculate GROUND_Y based on the bottom of the scenario sprite
+    const cenario = ASSETS.scenario_tiles || ASSETS.ground;
+    if (cenario && cenario.complete) {
+        const ratio = cenario.height / cenario.width;
+        const drawW = canvas.width;
+        const drawH = drawW * ratio;
+        const groundHeightRatio = 0.85; 
+        const scenarioBottom = canvas.height;
+        const groundOffsetFromBottom = drawH * (1 - groundHeightRatio);
+
+        // GROUND_Y is the Y coordinate where the bottom of the character's hitbox rests.
+        GROUND_Y = scenarioBottom - groundOffsetFromBottom;
+    } else {
+        // Fallback ground position
+        GROUND_Y = canvas.height - 60;
+    }
+
+    if (gameState === 'MENU') {
+        drawMenuBackground();
+    }
+}
+window.addEventListener('resize', resize);
+
+
+let gameLoopId;
+let gameState = 'LOADING'; 
+let frame = 0;
+let wave = 1;
+
+const GRAVITY = 0.6;
+let GROUND_Y; // Defined in resize()
+const keys = {};
+const mouse = { x: 0, y: 0, down: false };
+let soulOrbs = []; // Array to hold dropped Soul Orb objects
+let currentCardOptions = []; // Stores the current set of cards offered
+const REROLL_COST = 5;
+
+// --- NEW ENEMY SCALING VARIABLES ---
+// Tracks the base count for the *weakest* enemy type currently spawned
+let baseEnemyCount = 3; 
+// Tracks the wave number where the last new enemy difficulty was introduced
+let lastDifficultyWave = 1; 
+const DIFFICULTY_MILESTONES = { 
+    'weak_melee': 5,      // Introduce Melee Weak on wave 5
+    'medium_ranged': 10,  // Introduce Medium Ranged on wave 10
+    'cannon': 15,         // Introduce Cannon on wave 15
+    'strong_ranged': 20   // Introduce Strong Ranged on wave 20
+};
+// ------------------------------------
+
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+window.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+});
+window.addEventListener('mousedown', () => mouse.down = true);
+window.addEventListener('mouseup', () => mouse.down = false);
+
+
+/** MENU LOGIC & DRAWING */
+function drawMenuBackground() {
+/* ... (rest of drawMenuBackground remains the same) ... */
+    ctx.fillStyle = 'black';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // Draw the environment graphic (PixelTitle.png)
+    const bg = ASSETS.pixel_title_bg;
+    if (bg && !bg.isBroken && bg.complete) {
+        const scale = canvas.width / bg.width; 
+        const drawHeight = bg.height * scale;
+        const drawY = canvas.height - drawHeight;
+        ctx.drawImage(bg, 0, drawY, canvas.width, drawHeight);
+    }
+    
+    // Draw the Game Title sprite (GameName.png)
+    const title = ASSETS.game_title;
+    if (title && !title.isBroken && title.complete) {
+        const titleW = 500;
+        const titleH = 100;
+        const titleX = (canvas.width / 2) - (titleW / 2);
+        const titleY = canvas.height * 0.15; 
+        ctx.drawImage(title, titleX, titleY, titleW, titleH);
+    }
+
+    // Draw the selected character sprite in the center
+    const charBase = ASSETS.player_menu_base;
+    const charHat = ASSETS[selectedHat.sprite];
+    const charWeapon = ASSETS[selectedWeapon.sprite];
+
+    // Scale factor for menu wizard
+    const menuScale = 2.5; // Increased scale
+    const charW = 40 * menuScale;
+    const charH = 40 * menuScale;
+    const charX = (canvas.width / 2) - (charW / 2);
+    // Position the character slightly above the ground graphic in the menu
+    const charY = canvas.height - (canvas.height * 0.30); // Adjusted Y position
+    const groundLevelY = charY + charH/2; 
+    
+    ctx.save();
+    ctx.translate(charX + charW/2, groundLevelY);
+    
+    // Draw Base
+    if (charBase && !charBase.isBroken) {
+        ctx.drawImage(charBase, -charW/2, -charH/2, charW, charH); 
+    } else {
+        ctx.fillStyle = 'white';
+        ctx.fillRect(-charW/2, -charH/2, charW, charH);
+    }
+    
+    // Draw Hat
+    if (charHat && !charHat.isBroken) {
+        ctx.drawImage(charHat, -charW/2, -charH/2, charW, charH);
+    }
+
+    // Draw Staff/Weapon (Static in menu)
+    if (charWeapon && !charWeapon.isBroken) {
+        const weaponW = 100; // Large size for menu visibility
+        const weaponH = 20; 
+        // Positioned next to the character
+        ctx.drawImage(charWeapon, 15, -20, weaponW, weaponH);
+    }
+    
+    ctx.restore();
+}
+
+function updateMenu() {
+    selectedHat = HATS[currentHatIndex];
+    selectedWeapon = WEAPONS[currentWeaponIndex];
+
+    document.getElementById('hat-button').innerText = selectedHat.name;
+    document.getElementById('hat-description').innerText = selectedHat.desc;
+    
+    document.getElementById('weapon-button').innerText = selectedWeapon.name;
+    document.getElementById('weapon-description').innerText = selectedWeapon.desc;
+    
+    // Redraw background whenever menu content changes (or screen resizes)
+    drawMenuBackground();
+}
+
+function cycleSelection(type, direction) {
+    playSound('buttonSelect', false, 0.3); // Play sound on selection change
+    if (type === 'hat') {
+        currentHatIndex = (currentHatIndex + direction + HATS.length) % HATS.length;
+    } else if (type === 'weapon') {
+        currentWeaponIndex = (currentWeaponIndex + direction + WEAPONS.length) % WEAPONS.length;
+    }
+    updateMenu();
+}
+
+function showMainMenu() {
+    document.getElementById('main-menu').style.display = 'flex';
+    document.getElementById('gameCanvas').style.display = 'block'; 
+    document.getElementById('ui-layer').style.display = 'none';
+    gameState = 'MENU';
+    if (gameLoopId) {
+        cancelAnimationFrame(gameLoopId);
+        gameLoopId = null;
+    }
+    // Reset scaling variables when starting a new game
+    baseEnemyCount = 3;
+    lastDifficultyWave = 1;
+
+    resize();
+    updateMenu(); 
+    gameLoopId = requestAnimationFrame(gameLoop); 
+}
+
+function startGame() {
+    playSound('buttonClick'); // Play sound on start
+    document.getElementById('main-menu').style.display = 'none';
+    document.getElementById('gameCanvas').style.display = 'block';
+    document.getElementById('ui-layer').style.display = 'flex';
+    document.body.style.cursor = 'none';
+    initGame();
+}
+
+/** CLASSES */
+class Player {
+    constructor() {
+        // Player hitbox size (MATCHED TO SPRITE SIZE, slightly smaller than sprite for visual)
+        this.w = 40; 
+        this.h = 40;
+        this.x = canvas.width / 2;
+        this.y = GROUND_Y - this.h; // Starts at correct ground level
+        this.vx = 0;
+        this.vy = 0;
+        this.facingRight = true; 
+        
+        this.maxHp = 100;
+        this.hp = 100;
+        this.souls = 0; // NEW SOULS CURRENCY
+        this.speed = 5;
+        this.jumpForce = 13;
+        this.maxJumps = 1;
+        this.jumpsLeft = 1;
+        
+        this.damage = 10;
+        // BASE ATTACK SPEED: 1 shoot per 2 seconds (120 frames)
+        this.attackSpeed = 120; 
+        this.lastShot = 0;
+        this.projSize = 1;
+        this.pierce = 0;
+        this.critChance = 0;
+        this.critMult = 2;
+        this.lifeSteal = 0; // % of damage dealt returned as HP
+        
+        this.thunderbolts = 0;
+        this.thunderboltMult = 1; // Ascension bonus
+        this.thunderCooldown = 0; 
+        this.invulnerable = 0;
+        
+        // --- NEW STATS FOR CARDS ---
+        this.defense = 0; // % damage reduction (0.0 to 1.0)
+        this.soulDropChance = 0; 
+        this.invulnMult = 1; // Multiplier for invulnerability frames (default 1)
+        this.fragmentation = 0; // Number of weak projectiles on enemy death
+        this.frictionProj = 0; // Number of friction projectiles (per meter run)
+        this.frictionExplosionSize = 1;
+        this.healingOrbChance = 0;
+        this.luck = 0; // Adjusts card generation randomness
+        this.rageStacks = 0;
+        this.hpRegenRate = 0; // HP% regen per frame
+        this.scaleMult = 1; // Player size multiplier (for Shrink/Colossus)
+        this.cardChoiceCount = 1; // Number of cards offered (for Appraisal) - Base is 1, but we use 4 slots
+        this.focusStacks = 0; // Attack speed bonus from standing still
+        this.bodyDamage = 0; // Overheat damage
+        this.woundStacks = 0; // Bleeding/Wound effect
+        this.hasBarrier = false;
+        this.hasWaveHeal = false;
+        this.hasRevive = false; // Avenger
+        this.invulnHeal = false; // Absorbent
+        this.pushback = 0; // Bulldozer
+        this.wispAim = false; // Enchanter
+        // ---------------------------
+
+        this.inventory = {}; 
+        
+        // --- Customization Applied Here ---
+        this.hatSprite = selectedHat.sprite;
+        this.weaponSprite = selectedWeapon.sprite;
+        this.weaponType = selectedWeapon.type; // Store weapon type for shooting logic
+
+        // Apply hat stats
+        if (selectedHat.stats.pierce) this.pierce += selectedHat.stats.pierce;
+        if (selectedHat.stats.speedMult) this.speed *= selectedHat.stats.speedMult;
+        if (selectedHat.stats.maxHp) this.maxHp += selectedHat.stats.maxHp;
+        this.hp = this.maxHp; 
+
+        // Apply weapon stats
+        if (selectedWeapon.stats.damage) this.damage += selectedWeapon.stats.damage;
+        if (selectedWeapon.stats.pierce) this.pierce += selectedWeapon.stats.pierce;
+        // weapon attackSpeedMult is applied against the BASE attack speed of 120
+        if (selectedWeapon.stats.attackSpeedMult) this.attackSpeed /= selectedWeapon.stats.attackSpeedMult;
+        // ----------------------------------
+
+        // Sprite animation state
+        this.bob = 0;
+        this.aimAngle = 0; 
+    }
+
+    update() {
+        let moving = false;
+        // Apply friction logic for Friction card (simplified: trigger on movement)
+        if ((keys['KeyA'] || keys['ArrowLeft'])) {
+            this.vx = -this.speed;
+            this.facingRight = false;
+            moving = true;
+        } else if ((keys['KeyD'] || keys['ArrowRight'])) {
+            this.vx = this.speed;
+            this.facingRight = true;
+            moving = true;
+        } else {
+            this.vx = 0;
+        }
+
+        if ((keys['Space'] || keys['KeyW'] || keys['ArrowUp'])) {
+            if (!this.jumpKeyHeld && this.jumpsLeft > 0) {
+                this.vy = -this.jumpForce;
+                this.jumpsLeft--;
+                this.jumpKeyHeld = true;
+            }
+        } else {
+            this.jumpKeyHeld = false;
+        }
+
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += GRAVITY;
+
+        // Collision check against the calculated GROUND_Y
+        if (this.y + this.h > GROUND_Y) {
+            this.y = GROUND_Y - this.h;
+            this.vy = 0;
+            this.jumpsLeft = this.maxJumps;
+        }
+
+        if (this.x < 0) this.x = 0;
+        if (this.x > canvas.width - this.w) this.x = canvas.width - this.w;
+
+        // Aiming: Calculate angle from player center to mouse
+        const cx = this.x + this.w/2;
+        const cy = this.y + this.h/2;
+        this.aimAngle = Math.atan2(mouse.y - cy, mouse.x - cx);
+        
+        // If the player is not moving, update facing direction based on aim.
+        // If moving, facing direction is controlled by movement keys (already set above).
+        if (!moving) {
+            this.facingRight = this.aimAngle > -Math.PI / 2 && this.aimAngle < Math.PI / 2;
+        }
+
+        // Apply Focus effect (Attack Speed boost from standing still)
+        if (!moving && this.focusStacks > 0) {
+            // Placeholder: Focus effect is complex, for now, just track stacks.
+        }
+
+        // Apply HP Regen (Regrowth)
+        if (this.hpRegenRate > 0) {
+            const regenAmount = this.hpRegenRate * this.maxHp * enemies.length;
+            this.hp = Math.min(this.hp + regenAmount, this.maxHp);
+        }
+
+        // Shooting logic: Check if enough frames have passed based on current attackSpeed
+        if (mouse.down && frame - this.lastShot >= Math.round(this.attackSpeed)) { 
+            this.shoot();
+            this.lastShot = frame;
+        }
+
+        // --- THUNDERBOLT NERF IMPLEMENTATION ---
+        // Change: Fixed 5-second interval (300 frames) instead of dynamic cooldown
+        if (this.thunderbolts > 0 && this.thunderCooldown <= 0) {
+             this.castThunder();
+             // Cooldown is set to a fixed 5 seconds (300 frames @ 60 FPS)
+             this.thunderCooldown = 300; 
+        } else if (this.thunderbolts > 0) {
+            this.thunderCooldown--;
+        }
+
+        if (this.invulnerable > 0) this.invulnerable--;
+        
+        this.bob = Math.sin(frame * 0.1) * 2;
+    }
+
+    castThunder() {
+        if (enemies.length === 0) return;
+
+        // 1. Find a random enemy to target
+        const targetCount = this.weaponType === 'thunder' ? 1 : Math.min(this.thunderbolts, enemies.length);
+        
+        // Only target the closest for the Thunder Staff itself
+        if (this.weaponType === 'thunder') {
+            let closest = null;
+            let minDist = Infinity;
+            for (const e of enemies) {
+                const dist = Math.hypot(e.x - this.x, e.y - this.y);
+                if (dist < minDist) { minDist = dist; closest = e; }
+            }
+            if (closest) this.strikeEnemy(closest);
+
+        } else if (this.thunderbolts > 0) {
+            // Target multiple random enemies if gained via card
+            const targets = enemies.sort(() => 0.5 - Math.random()).slice(0, targetCount);
+            targets.forEach(e => this.strikeEnemy(e));
+        }
+    }
+
+    strikeEnemy(closest) {
+        playSound('thunderbolt', false, 0.6); 
+        
+        let dmg = this.damage * 1.5 * this.thunderboltMult; 
+        
+        let isCrit = false;
+        if (Math.random() < this.critChance) {
+            dmg *= this.critMult;
+            isCrit = true;
+        }
+
+        effects.push({ 
+            type: 'lightning_strike', 
+            x: closest.x + closest.w / 2, 
+            y: closest.y + closest.h / 2, 
+            life: 10, 
+            targetId: closest.id,
+            damage: dmg
+        });
+    }
+
+    shoot() {
+        if (this.weaponType === 'thunder') return; 
+
+        playSound('projLaunchPlayer', false, 0.4); 
+        const angle = this.aimAngle;
+        const speed = 10;
+        
+        let dmg = this.damage;
+        let isCrit = false;
+        if (Math.random() < this.critChance) {
+            dmg *= this.critMult;
+            isCrit = true;
+        }
+
+        const offset = 30 * this.scaleMult; // Scale offset based on player size
+        const startX = this.x + this.w/2 + Math.cos(angle) * offset;
+        const startY = this.y + this.h/2 + Math.sin(angle) * offset;
+
+        // Apply Tome effect to common cards/base damage here if necessary (too complex to fully implement now)
+        // if (this.tomeStacks > 0) { ... }
+
+        // --- WEAPON LOGIC IMPLEMENTATION ---
+        if (this.weaponType === 'straight' || this.weaponType === 'pierce' || this.weaponType === 'random') {
+            const vx = Math.cos(angle) * speed;
+            const vy = Math.sin(angle) * speed;
+            let pierce = this.pierce;
+
+            if (this.weaponType === 'random') {
+                const randomAngle = Math.random() * 2 * Math.PI;
+                const randomSpeed = 8 + Math.random() * 4;
+                const rvx = Math.cos(randomAngle) * randomSpeed;
+                const rvy = Math.sin(randomAngle) * randomSpeed;
+                projectiles.push(new Projectile(startX, startY, rvx, rvy, dmg, true, pierce, this.projSize, isCrit, false, false, this.weaponType === 'pierce'));
+            } else {
+                projectiles.push(new Projectile(startX, startY, vx, vy, dmg, true, pierce, this.projSize, isCrit, false, false, this.weaponType === 'pierce'));
+            }
+        }
+        
+        if (this.weaponType === 'homing') {
+            const vx = Math.cos(angle) * (speed * 0.7); 
+            const vy = Math.sin(angle) * (speed * 0.7);
+            projectiles.push(new Projectile(startX, startY, vx, vy, dmg / 2, true, this.pierce, this.projSize, isCrit, true /* isHoming */));
+        }
+
+        if (this.weaponType === 'triple') {
+            const spread = Math.PI / 12; 
+
+            for (let i = -1; i <= 1; i++) {
+                const currentAngle = angle + (i * spread);
+                const vx = Math.cos(currentAngle) * speed;
+                const vy = Math.sin(currentAngle) * speed;
+                projectiles.push(new Projectile(startX, startY, vx, vy, dmg / 3, true, this.pierce, this.projSize, isCrit));
+            }
+        }
+        
+        if (this.weaponType === 'explosive') {
+            const vx = Math.cos(angle) * (speed * 0.8);
+            const vy = Math.sin(angle) * (speed * 0.8);
+            projectiles.push(new Projectile(startX, startY, vx, vy, dmg, true, this.pierce, this.projSize * 1.5, isCrit, false /* isHoming */, true /* isExplosive */));
+        }
+    }
+
+    draw() {
+        // Apply scale multiplier to player dimensions
+        const currentW = this.w * this.scaleMult;
+        const currentH = this.h * this.scaleMult;
+
+        // Player flicker when invulnerable
+        if (this.invulnerable > 0 && frame % 8 < 4) return;
+        
+        const spriteSize = PLAYER_SPRITE_SIZE * this.scaleMult; 
+        const spriteOffset = spriteSize / 2;
+        
+        ctx.save();
+        // Translate to the player's center for the global pivot
+        ctx.translate(this.x + currentW/2, this.y + currentH/2 + this.bob);
+
+        
+        // --- DRAW CHARACTER BODY AND HAT (FLIPPING) ---
+        ctx.save();
+        if (!this.facingRight) ctx.scale(-1, 1); 
+        
+        // Draw Player Body
+        const base = ASSETS.player_menu_base; 
+        if(base && !base.isBroken && base.complete) {
+            ctx.drawImage(base, -spriteOffset, -spriteOffset, spriteSize, spriteSize);
+        } else {
+            ctx.fillStyle = '#3498db';
+            ctx.fillRect(-currentW/2, -currentH/2, currentW, currentH); 
+        }
+
+        // Draw Hat
+        const hat = ASSETS[this.hatSprite];
+        if(hat && !hat.isBroken && hat.complete) {
+            ctx.drawImage(hat, -spriteOffset, -spriteOffset, spriteSize, spriteSize);
+        }
+        
+        ctx.restore(); 
+
+        // --- DRAW WEAPON (ROTATING, NO 180 DEGREE FLIP) ---
+        const weapon = ASSETS[this.weaponSprite];
+        if(weapon && !weapon.isBroken && weapon.complete) {
+            ctx.save();
+            ctx.rotate(this.aimAngle); 
+            
+            const weaponW = WEAPON_SPRITE_WIDTH * this.scaleMult; 
+            const weaponH = WEAPON_SPRITE_HEIGHT * this.scaleMult; 
+            const drawY = -(weaponH / 2); 
+            
+            const visualOffset = 15 * this.scaleMult; 
+
+            ctx.drawImage(weapon, -visualOffset, drawY, weaponW, weaponH); 
+            
+            ctx.restore(); 
+        }
+
+        // Draw Barrier (Simple circle placeholder)
+        if (this.hasBarrier) {
+             ctx.strokeStyle = 'cyan';
+             ctx.lineWidth = 3;
+             ctx.beginPath();
+             ctx.arc(0, 0, currentW * 0.8, 0, Math.PI * 2);
+             ctx.stroke();
+        }
+
+        ctx.restore(); 
+    }
+}
+
+class Projectile {
+// 
+    // Added isFrozenTip to constructor, which tracks if it is the infinite pierce weapon.
+    constructor(x, y, vx, vy, damage, isPlayer, pierce = 0, scale = 1, isCrit = false, isHoming = false, isExplosive = false, isFrozenTip = false) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.r = 6 * scale * 1.5; // Increased projectile size slightly
+        this.damage = damage;
+        this.isPlayer = isPlayer;
+        this.active = true;
+        this.pierce = pierce;
+        this.isCrit = isCrit;
+        this.hits = [];
+        this.rotation = Math.atan2(vy, vx);
+        this.isHoming = isHoming;
+        this.isExplosive = isExplosive;
+        this.isFrozenTip = isFrozenTip; // New flag for infinite pierce
+        this.homingSpeed = 0.08;
+    }
+
+    update() {
+        if (this.isHoming && enemies.length > 0) {
+            // Simple homing logic: target the closest enemy
+            let closest = enemies[0];
+            let minDist = Infinity;
+            
+            for (const e of enemies) {
+                const dist = Math.hypot(e.x + e.w/2 - this.x, e.y + e.h/2 - this.y);
+                if (dist < minDist) { minDist = dist; closest = e; }
+            }
+
+            if (closest) {
+                const targetAngle = Math.atan2(closest.y + closest.h/2 - this.y, closest.x + closest.w/2 - this.x);
+                
+                // Gradually adjust the projectile velocity towards the target angle
+                const currentAngle = Math.atan2(this.vy, this.vx);
+                let angleDiff = targetAngle - currentAngle;
+                
+                // Normalize angle difference to be between -PI and PI
+                if (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
+                if (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+
+                const steeringAngle = Math.min(Math.abs(angleDiff), this.homingSpeed) * Math.sign(angleDiff);
+                const newAngle = currentAngle + steeringAngle;
+
+                const speed = Math.hypot(this.vx, this.vy);
+                this.vx = Math.cos(newAngle) * speed;
+                this.vy = Math.sin(newAngle) * speed;
+                this.rotation = newAngle;
+            }
+        }
+
+        this.x += this.vx;
+        this.y += this.vy;
+        
+        if (this.x < -100 || this.x > canvas.width + 100 || this.y < -100 || this.y > canvas.height + 100) {
+            this.active = false;
+        }
+    }
+    
+    draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation);
+        
+        const s = ASSETS.projectile;
+        if (s && !s.isBroken && s.complete) {
+            const size = 16 * (this.r/6);
+            ctx.drawImage(s, -size/2, -size/2, size, size);
+        } else {
+            ctx.fillStyle = this.isCrit ? '#ffaa00' : (this.isPlayer ? '#ffff00' : '#ff0000');
+            ctx.beginPath();
+            ctx.arc(0, 0, this.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+// --- Enemy Configuration ---
+const ENEMY_CONFIG = {
+    'weak': { hpMult: 1, dmgMult: 1, speedMult: 1, isFlying: false, type: 'ground' },
+    'medium': { hpMult: 2, dmgMult: 1.5, speedMult: 1.2, isFlying: true, type: 'flying' },
+    'strong': { hpMult: 5, dmgMult: 3, speedMult: 1.5, isFlying: false, type: 'elite' },
+};
+
+// Simplified enemy level up sprites.
+const ENEMY_LEVEL_SPRITES = {
+    // Ground Melee
+    'melee_weak': ['melee_weak_1', 'melee_weak_2', 'melee_weak_3'],
+    // Flying Ranged
+    'ranged_weak': ['ranged_weak_1', 'ranged_weak_2', 'ranged_weak_3', 'ranged_weak_4'],
+    'ranged_medium': ['ranged_medium_1', 'ranged_medium_2', 'ranged_medium_3'],
+    // Elite Cannon
+    'cannon': ['cannon_1', 'cannon_2', 'cannon_3']
+};
+
+class Enemy {
+    constructor(waveStrength, difficulty = 'weak') {
+        const config = ENEMY_CONFIG[difficulty];
+        this.difficulty = difficulty;
+        this.baseType = config.type;
+
+        this.level = Math.min(Math.floor(waveStrength / 5) + 1, 3); // Max level 3 for initial enemies
+        
+        // 1. Set Size (Needed for proper spawn Y calculation)
+        this.w = this.h = this.difficulty === 'strong' ? 50 : 40; 
+        this.id = Math.random();
+        
+        // 2. Set Position: Spawn just off-screen
+        const isLeft = Math.random() < 0.5;
+        this.x = isLeft ? -this.w : canvas.width + 10;
+        
+        if (config.isFlying) {
+            this.isFlying = true;
+            this.y = Math.random() * (GROUND_Y * 0.6);
+        } else {
+            this.isFlying = false;
+            // Position on the ground line
+            this.y = GROUND_Y - this.h;
+        }
+
+        // 3. Set Stats
+        // Base Stats
+        this.hp = (20 * config.hpMult) + (waveStrength * 5);
+        this.damage = (10 * config.dmgMult) + (waveStrength * 1);
+        this.speed = (1.5 * config.speedMult) + (waveStrength * 0.05);
+        
+        // Apply level multiplier
+        this.hp *= (1 + 0.5 * (this.level - 1));
+        this.damage *= (1 + 0.3 * (this.level - 1));
+        
+        if (this.speed > 5) this.speed = 5;
+
+        this.maxHp = this.hp;
+        this.animOffset = Math.random() * 100;
+        this.currentSlow = 0; // Current slow applied by player
+        
+        // 4. Set Sprite Key
+        let spriteBaseName;
+        if (config.type === 'ground') spriteBaseName = 'melee_weak';
+        else if (config.type === 'flying' && difficulty === 'weak') spriteBaseName = 'ranged_weak';
+        else if (config.type === 'flying' && difficulty === 'medium') spriteBaseName = 'ranged_medium';
+        else if (config.type === 'elite') spriteBaseName = 'cannon';
+        else spriteBaseName = 'melee_weak'; // Default fallback
+
+        const spriteList = ENEMY_LEVEL_SPRITES[spriteBaseName] || [];
+        this.spriteKey = spriteList[Math.min(this.level - 1, spriteList.length - 1)] || 'icon_default';
+        this.sprite = ASSETS[this.spriteKey];
+    }
+
+    update() {
+        const dx = player.x - this.x;
+        const dy = (player.y + player.h/2) - (this.y + this.h/2); 
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        const currentSpeed = this.speed * (1 - this.currentSlow);
+        
+        this.x += (dx / dist) * currentSpeed;
+        
+        if (this.isFlying) {
+            this.y += (dy / dist) * currentSpeed;
+        } else {
+            if (this.y + this.h < GROUND_Y) this.y += GRAVITY;
+            else this.y = GROUND_Y - this.h;
+        }
+
+        // Collision with player
+        if (this.x + this.w > player.x && this.x < player.x + player.w &&
+            this.y + this.h > player.y && this.y < player.y + player.h) {
+            
+            // Overheat/Body Damage
+            if (player.bodyDamage > 0) {
+                 this.takeDamage(player.bodyDamage * 0.1); // Small fraction of body damage
+            }
+
+            if (player.invulnerable <= 0) {
+                // Apply player defense: Damage = BaseDmg * (1 - Defense%)
+                const finalDamage = this.damage * (1 - player.defense);
+
+                player.hp -= finalDamage;
+                // Apply invulnerability, modified by Cloak (invulnMult)
+                player.invulnerable = Math.floor(40 * player.invulnMult); 
+                
+                damageNumbers.push(new FloatingText(player.x, player.y, `-${Math.floor(finalDamage)}`, '#e74c3c'));
+                playSound('playerHit', false, 0.7); 
+                
+                if (player.hp <= 0) endGame();
+            }
+        }
+    }
+
+    takeDamage(amt) {
+        // Apply Cold effect (slow)
+        if (player.slows > 0) {
+            this.currentSlow = Math.min(0.8, this.currentSlow + player.slows);
+        }
+
+        this.hp -= amt;
+        damageNumbers.push(new FloatingText(this.x + this.w/2, this.y, Math.floor(amt), '#fff'));
+        
+        // Life Steal
+        if (player.lifeSteal > 0) {
+            const heal = amt * player.lifeSteal;
+            if (Math.random() < 0.3) damageNumbers.push(new FloatingText(player.x, player.y, `+${Math.ceil(heal)}`, '#2ecc71'));
+            player.hp = Math.min(player.hp + heal, player.maxHp);
+        }
+        
+        if (this.hp <= 0) {
+            this.active = false;
+            
+            // 1. Fragmentation effect on death
+            if (player.fragmentation > 0) {
+                for(let i=0; i<player.fragmentation; i++) {
+                    const angle = Math.random() * 2 * Math.PI;
+                    const speed = 5 + Math.random() * 3;
+                    const vx = Math.cos(angle) * speed;
+                    const vy = Math.sin(angle) * speed;
+                    // Fragmentation bullets are weak, non-piercing, small
+                    projectiles.push(new Projectile(this.x + this.w/2, this.y + this.h/2, vx, vy, player.damage * 0.1, true, 0, 0.5));
+                }
+            }
+
+            // 2. Soul Drop Chance (Base 1% + card bonus)
+            const totalSoulDropChance = 0.01 + player.soulDropChance;
+            if (Math.random() < totalSoulDropChance) {
+                 soulOrbs.push(new SoulOrb(this.x + this.w/2, this.y + this.h/2));
+            }
+
+
+            // 3. Play a random monster death sound based on type, or just a general one
+            if (this.baseType === 'elite') {
+                playSound('monster3Death'); 
+            } else if (this.baseType === 'flying') {
+                playSound('monster2Death');
+            } else {
+                playSound('monster1Death');
+            }
+        } else {
+            playSound('projHitMonster', false, 0.3); // Play hit sound if not dead
+        }
+    }
+
+    draw() {
+        const bob = Math.sin((frame + this.animOffset) * 0.15) * 3;
+        
+        ctx.save();
+        ctx.translate(this.x + this.w/2, this.y + this.h/2 + bob);
+        if (player.x < this.x) ctx.scale(-1, 1);
+        
+        // --- DRAWING LOGIC FIX ---
+        const s = this.sprite;
+        
+        if (s && !s.isBroken && s.complete) {
+            // Draw the sprite, ensuring it's centered
+            ctx.drawImage(s, -this.w/2 - 4, -this.h/2 - 4, this.w + 8, this.h + 8);
+        } else {
+            // Fallback shapes based on difficulty
+            ctx.fillStyle = this.difficulty === 'strong' ? '#8e44ad' : (this.difficulty === 'medium' ? '#e67e22' : '#c0392b');
+            ctx.fillRect(-this.w/2, -this.h/2, this.w, this.h);
+        }
+        
+        ctx.restore();
+
+        // HP
+        const hpPct = Math.max(0, this.hp / this.maxHp);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(this.x, this.y - 12 + bob, this.w, 4);
+        ctx.fillStyle = '#e74c3c';
+        ctx.fillRect(this.x, this.y - 12 + bob, this.w * hpPct, 4);
+
+        // Slow indicator
+        if (this.currentSlow > 0.05) {
+             ctx.fillStyle = `rgba(0, 191, 255, ${this.currentSlow * 0.8})`;
+             ctx.fillRect(this.x, this.y - 12 + bob, this.w, 4);
+        }
+    }
+}
+
+class FloatingText {
+/* ... (rest of FloatingText class remains the same) ... */
+    constructor(x, y, text, color) {
+        this.x = x + (Math.random() * 20 - 10);
+        this.y = y;
+        this.text = text;
+        this.color = color;
+        this.life = 40;
+        this.vy = -1.5;
+    }
+    update() {
+        this.y += this.vy;
+        this.life--;
+    }
+    draw() {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, this.life / 40);
+        ctx.fillStyle = this.color;
+        ctx.font = '12px "Press Start 2P"';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 3;
+        ctx.strokeText(this.text, this.x, this.y);
+        ctx.fillText(this.text, this.x, this.y);
+        ctx.restore();
+    }
+}
+
+class SoulOrb {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.r = 8;
+        this.active = true;
+        this.bob = Math.random() * 2 * Math.PI;
+    }
+
+    update() {
+        // Simple vertical bobbing
+        this.bob += 0.1;
+        this.y += Math.sin(this.bob) * 0.5;
+
+        // Attraction to player when nearby
+        const dx = player.x + player.w/2 - this.x;
+        const dy = player.y + player.h/2 - this.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 100) {
+            const speed = (100 - dist) / 100 * 5; // Faster when closer
+            this.x += dx / dist * speed;
+            this.y += dy / dist * speed;
+        }
+
+        // Pickup collision
+        if (dist < this.r + player.w / 2) {
+            player.souls += 1;
+            damageNumbers.push(new FloatingText(this.x, this.y - 20, "+1 SOUL", '#ff00ff'));
+            playSound('pickupRelic', false, 0.4);
+            this.active = false;
+        }
+    }
+
+    draw() {
+        // Simple purple orb for visualization
+        ctx.fillStyle = '#ff00ff'; 
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+    }
+}
+
+
+class Wisp {
+/* ... (rest of Wisp class remains the same) ... */
+    constructor() {
+        this.angle = 0;
+        this.dist = 50;
+        this.cooldown = 0;
+    }
+    update() {
+        this.angle += 0.05;
+        this.x = player.x + player.w/2 + Math.cos(this.angle) * this.dist;
+        this.y = player.y + player.h/2 + Math.sin(this.angle) * this.dist;
+        
+        if (this.cooldown <= 0 && enemies.length > 0) {
+            let target;
+            let targetAngle;
+
+            if (player.wispAim) { // Enchanter Ascension: aim in player direction
+                targetAngle = player.aimAngle;
+            } else { // Standard: target closest enemy
+                let closest = enemies[0];
+                let minDist = 9999;
+                for (let e of enemies) {
+                    const d = Math.hypot(e.x - this.x, e.y - this.y);
+                    if (d < minDist) { minDist = d; closest = e; }
+                }
+                target = closest;
+                if (target) {
+                    targetAngle = Math.atan2(target.y - this.y, target.x - target.x);
+                }
+            }
+            
+            if (target || player.wispAim) {
+                const speed = 8;
+                const vx = Math.cos(targetAngle) * speed;
+                const vy = Math.sin(targetAngle) * speed;
+                // Wisp damage inherits half player damage (Simplified: use base player damage)
+                projectiles.push(new Projectile(this.x, this.y, vx, vy, player.damage * 0.5, true, 0, 0.7));
+                this.cooldown = 45;
+            }
+        }
+        this.cooldown--;
+    }
+    draw() {
+        // Draw Wisp Sprite
+        const s = ASSETS.icon_wisp; // Use staff icon for wisp
+        if(s && !s.isBroken && s.complete) {
+            ctx.drawImage(s, this.x - 10, this.y - 10, 20, 20);
+        } else {
+            ctx.fillStyle = '#3498db';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 6, 0, Math.PI*2);
+            ctx.fill();
+        }
+    }
+}
+
+/** GAME STATE */
+let player;
+let enemies = [];
+let projectiles = [];
+let damageNumbers = [];
+let wisps = [];
+let effects = []; // Stores visual and delayed damage effects
+let enemiesToSpawn = 0;
+let enemiesToSpawnThisWave = [];
+
+// Replaced createLightning with a generic effect pusher for clarity
+// function createLightning(x, y) { effects.push({ type: 'lightning', x: x, y: y, life: 10 }); } 
+
+function initGame() {
+    // Recalculate GROUND_Y before creating player/enemies to ensure they start on the ground
+    resize(); 
+    player = new Player();
+    enemies = [];
+    projectiles = [];
+    damageNumbers = [];
+    wisps = [];
+    effects = [];
+    wave = 1;
+
+    // Reset global enemy scaling variables for a fresh game
+    baseEnemyCount = 3;
+    lastDifficultyWave = 1;
+    
+    startWave();
+    gameState = 'PLAYING';
+    
+    // Start the game loop only if it's not already running
+    if (!gameLoopId) {
+        gameLoopId = requestAnimationFrame(gameLoop);
+    }
+    // Attempt to start background music (Divine Retribution)
+    playSound('divineRetribution1', true, 0.4); 
+}
+
+/**
+ * Generates the specific list of enemies to spawn for the current wave,
+ * implementing the fair and escalating difficulty.
+ */
+function startWave() {
+    enemiesToSpawnThisWave = [];
+    
+    // 1. Check for introduction of new enemy types and adjust base count
+    let newDifficultyIntroduced = false;
+    let currentMaxDifficulty = 'weak';
+    
+    if (wave >= DIFFICULTY_MILESTONES['medium'] && lastDifficultyWave < DIFFICULTY_MILESTONES['medium']) {
+        // Introduce 'medium' enemies
+        baseEnemyCount = 2; // Reset base count to 2
+        lastDifficultyWave = wave;
+        newDifficultyIntroduced = true;
+    }
+    
+    if (wave >= DIFFICULTY_MILESTONES['strong'] && lastDifficultyWave < DIFFICULTY_MILESTONES['strong']) {
+        // Introduce 'strong' enemies
+        baseEnemyCount = 2; // Reset base count to 2
+        lastDifficultyWave = wave;
+        newDifficultyIntroduced = true;
+    }
+
+    // Determine current maximum difficulty available
+    if (wave >= DIFFICULTY_MILESTONES['strong']) {
+        currentMaxDifficulty = 'strong';
+    } else if (wave >= DIFFICULTY_MILESTONES['medium']) {
+        currentMaxDifficulty = 'medium';
+    }
+
+    // 2. Calculate current wave multiplier relative to the last introduction wave
+    const wavesSinceIntroduction = wave - lastDifficultyWave;
+    
+    // Total enemies based on scaling (starting from baseEnemyCount)
+    // Formula: Total = Base * (1 + 0.15 * (waves since last introduction))
+    let totalEnemies = baseEnemyCount * (1 + 0.15 * wavesSinceIntroduction);
+    totalEnemies = Math.ceil(totalEnemies);
+    
+    // Ensure Wave 1 remains 3 weak enemies specifically
+    if (wave === 1) {
+        totalEnemies = 3;
+    }
+
+    // 3. Generate enemy list based on available difficulty
+    for (let i = 0; i < totalEnemies; i++) {
+        let difficulty;
+        const rand = Math.random();
+
+        if (currentMaxDifficulty === 'strong') {
+             // 50% chance for the highest difficulty available, 30% for medium, 20% for weak (example distribution)
+            if (rand < 0.20) difficulty = 'weak';
+            else if (rand < 0.50) difficulty = 'medium';
+            else difficulty = 'strong';
+            
+        } else if (currentMaxDifficulty === 'medium') {
+            // Mix of weak and medium
+            if (rand < 0.70) difficulty = 'weak';
+            else difficulty = 'medium';
+            
+        } else {
+            // Only weak enemies
+            difficulty = 'weak';
+        }
+        enemiesToSpawnThisWave.push(difficulty);
+    }
+    
+    // Apply Desperate card effect (Heal at start of wave)
+    if (player && player.hasWaveHeal) {
+         player.hp = player.maxHp;
+    }
+    
+    enemiesToSpawn = enemiesToSpawnThisWave.length;
+    document.getElementById('wave-disp').innerText = wave;
+}
+
+function spawnEnemy() {
+    if (enemiesToSpawnThisWave.length > 0) {
+        // Pop the first enemy type from the pre-calculated list
+        const difficulty = enemiesToSpawnThisWave.shift();
+        enemies.push(new Enemy(wave, difficulty));
+        enemiesToSpawn--;
+    }
+}
+
+function checkWaveEnd() {
+    if (enemiesToSpawnThisWave.length === 0 && enemies.length === 0) {
+        playSound('endRound'); // Play end round sound
+        showCardSelection();
+    }
+}
+
+function showCardSelection() {
+    gameState = 'CARD_SELECT';
+    document.getElementById('card-selection').classList.add('active'); 
+    document.getElementById('gameCanvas').style.display = 'none';
+    document.body.style.cursor = 'default';
+    
+    // Use stored options if rerolled, otherwise generate new ones.
+    if (currentCardOptions.length === 0) {
+        currentCardOptions = generateCardOptions(4); // Default to 4 options
+    }
+
+    renderCardOptions(currentCardOptions);
+}
+
+/**
+ * Renders the card options and updates the reroll button state.
+ * @param {Array<Object>} options The list of cards to display.
+ */
+function renderCardOptions(options) {
+    const container = document.getElementById('card-container');
+    const rerollButton = document.getElementById('reroll-button');
+    
+    container.innerHTML = '';
+    
+    // A. Render Cards
+    options.forEach(card => {
+        const div = document.createElement('div');
+        div.className = `card ${card.rarity.toLowerCase()}`;
+        if (card.rarity === RARITY.ASCENDED) div.className += ' ascension'; // Ensure Ascension uses the specific class name
+        
+        const iconKey = card.icon || 'icon_default';
+        const iconFilename = IMAGE_FILES[iconKey] || IMAGE_FILES.icon_default;
+        
+        div.innerHTML = `
+            <div class="card-title">${card.name}</div>
+            <img src="${ASSETS_PATH + iconFilename}" alt="icon" onerror="this.src='${ASSETS_PATH + IMAGE_FILES.icon_default}'">
+            <div class="card-desc">${card.desc}</div>
+            <div class="card-rarity">${card.rarity}</div>
+        `;
+        div.onclick = () => pickCard(card);
+        container.appendChild(div);
+    });
+
+    // B. Update Reroll Button
+    const hasFreeReroll = player.inventory["Dealer"] > 0;
+    const canAfford = player.souls >= REROLL_COST;
+    
+    rerollButton.disabled = !(canAfford || hasFreeReroll);
+    
+    if (hasFreeReroll) {
+        rerollButton.innerText = "REROLL (FREE)";
+    } else {
+        rerollButton.innerText = `REROLL (${REROLL_COST} SOULS)`;
+    }
+}
+
+/**
+ * Handles the Reroll action.
+ */
+function rerollCards() {
+    playSound('buttonClick', false, 0.5); 
+    const hasFreeReroll = player.inventory["Dealer"] > 0;
+
+    if (hasFreeReroll) {
+        // Dealer gives free reroll. Consume nothing.
+        // We do not consume the dealer stack itself, just allow the action.
+    } else if (player.souls >= REROLL_COST) {
+        player.souls -= REROLL_COST;
+    } else {
+        // Should be disabled but safety check
+        return; 
+    }
+    
+    // Generate new options and render them
+    currentCardOptions = generateCardOptions(4);
+    renderCardOptions(currentCardOptions);
+
+    // Update UI immediately (especially the souls count)
+    document.getElementById('souls-disp').innerText = player.souls;
+}
+
+
+/**
+ * Generates card options, respecting rarity rules and Ascension prerequisites.
+ * @param {number} count The number of cards to offer (default 4).
+ * @returns {Array<Object>} List of card options.
+ */
+function generateCardOptions(count = 4) {
+    const opts = [];
+    const availableCards = CARDS_DB; // Filter later
+
+    // Flag for Epic/Ascension boost (every 5 rounds)
+    const isBoostedRound = (wave % 5 === 0);
+    // Blessed Ascension card check (Luck card gives chance to roll Epic)
+    const blessedChance = player.inventory["Blessed"] > 0 ? 0.05 : 0; 
+    
+    // Rarity weights (Base)
+    const baseWeights = {
+        [RARITY.COMMON]: 0.70,
+        [RARITY.UNCOMMON]: 0.25,
+        [RARITY.EPIC]: 0.05 + blessedChance, 
+        [RARITY.ASCENDED]: 0.01 
+    };
+
+    // --- EPIC BOOST LOGIC ---
+    let currentWeights = {...baseWeights}; // Clone the base weights
+    if (isBoostedRound) {
+        // Significantly increase weights for Epic and Ascension on boosted rounds
+        currentWeights[RARITY.COMMON] = 0.30;
+        currentWeights[RARITY.UNCOMMON] = 0.30;
+        currentWeights[RARITY.EPIC] = 0.35 + blessedChance; // Much higher chance
+        currentWeights[RARITY.ASCENDED] = 0.05; // Modest boost to Ascension
+        // Note: The total sum is 1.0, ensuring fair probability distribution across all slots.
+    }
+    // ------------------------
+
+    // Filter available ascension cards based on inventory requirements
+    const possibleAscensions = availableCards.filter(c => 
+        c.rarity === RARITY.ASCENDED && 
+        (player.inventory[c.req] || 0) >= c.count // Check inventory safely
+    );
+    
+    // Card generation loop
+    for (let i = 0; i < count; i++) {
+        let pool = [];
+        let card = null;
+        let attempts = 0;
+
+        while (!card || opts.includes(card) || (card.rarity === RARITY.ASCENDED && !possibleAscensions.includes(card))) {
+            attempts++;
+            if (attempts > 50) { // Safety break - prevents infinite loop if all cards are picked or pools are empty
+                card = CARDS_DB.find(c => c.rarity === RARITY.COMMON && !opts.includes(c)) || CARDS_DB[0]; 
+                break;
+            }
+
+            const rand = Math.random();
+            let targetRarity = RARITY.COMMON;
+            
+            // 1. Determine Rarity using the current (potentially boosted) weights
+            let cumulative = 0;
+            const weightsKeys = [RARITY.ASCENDED, RARITY.EPIC, RARITY.UNCOMMON];
+            
+            for (const rarity of weightsKeys) {
+                 cumulative += currentWeights[rarity];
+                 if (rand < cumulative) {
+                     targetRarity = rarity;
+                     break;
+                 }
+            }
+            // If rand is higher than the cumulative sum of non-Common rarities, it defaults to COMMON
+
+            // 2. Build Selection Pool based on Rarity
+            if (targetRarity === RARITY.ASCENDED) {
+                pool = possibleAscensions;
+            } else if (targetRarity === RARITY.EPIC) {
+                 pool = availableCards.filter(c => c.rarity === RARITY.EPIC);
+            } else if (targetRarity === RARITY.UNCOMMON) {
+                 pool = availableCards.filter(c => c.rarity === RARITY.UNCOMMON);
+            } else {
+                 pool = availableCards.filter(c => c.rarity === RARITY.COMMON);
+            }
+            
+            // Filter pool to ensure cards aren't duplicates within this selection round
+            pool = pool.filter(c => !opts.includes(c)); 
+            
+            if (pool.length > 0) {
+                 card = pool[Math.floor(Math.random() * pool.length)];
+            } else {
+                // If a high rarity pool is empty (e.g., all Epics taken), fallback to Common
+                targetRarity = RARITY.COMMON;
+                pool = availableCards.filter(c => c.rarity === RARITY.COMMON && !opts.includes(c));
+                if (pool.length > 0) {
+                    card = pool[Math.floor(Math.random() * pool.length)];
+                }
+            }
+        }
+        
+        if (card) opts.push(card);
+    }
+    return opts;
+}
+
+function pickCard(card) {
+    playSound('pickupRelic'); // Play relic pickup sound
+    card.effect(player);
+    
+    // Use baseName if available, otherwise use the full name
+    const nameKey = card.baseName || card.name;
+    if (!player.inventory[nameKey]) player.inventory[nameKey] = 0;
+    player.inventory[nameKey]++;
+
+    // Clear current card options after selection
+    currentCardOptions = [];
+
+    document.getElementById('card-selection').classList.remove('active');
+    document.getElementById('gameCanvas').style.display = 'block';
+    document.body.style.cursor = 'none'; 
+    wave++;
+    startWave();
+    gameState = 'PLAYING';
+}
+
+function spawnWisp(p) {
+    // Only spawn one wisp per Will-O-Wisp card pick (stacking effect will require tracking wisps array length)
+    if (wisps.length === 0) {
+        wisps.push(new Wisp());
+        playSound('shieldAppear', false, 0.5); 
+    }
+}
+
+function endGame() {
+    gameState = 'GAMEOVER';
+    document.getElementById('game-over').style.display = 'flex';
+    document.getElementById('final-wave').innerText = wave;
+    document.body.style.cursor = 'default';
+    document.getElementById('gameCanvas').style.display = 'none';
+    
+    // Stop music on game over
+    const bgm = ASSETS['divineRetribution1'];
+    if (bgm) bgm.pause();
+}
+
+function restartGame() {
+    document.getElementById('game-over').style.display = 'none';
+    showMainMenu();
+}
+
+function drawCursor() {
+/* ... (rest of drawCursor remains the same) ... */
+    const s = ASSETS.cursor;
+    if (s && !s.isBroken && s.complete) {
+        ctx.drawImage(s, mouse.x - 16, mouse.y - 16, 32, 32);
+    } else {
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(mouse.x, mouse.y - 10); ctx.lineTo(mouse.x, mouse.y + 10);
+        ctx.moveTo(mouse.x - 10, mouse.y); ctx.lineTo(mouse.x + 10, mouse.y);
+        ctx.stroke();
+    }
+}
+
+function gameLoop() {
+/* ... (rest of gameLoop remains the same) ... */
+    if (gameState === 'PLAYING') {
+        frame++;
+        
+        // Background
+        ctx.fillStyle = '#111';
+        ctx.fillRect(0,0, canvas.width, canvas.height);
+        
+        // --- Custom Scenario Drawing ---
+        const cenario = ASSETS.scenario_tiles;
+        const ground = ASSETS.ground;
+        
+        if (cenario && !cenario.isBroken && cenario.complete) {
+            // Draw scenario tiles (assuming it fills the width and is positioned near the bottom)
+            const ratio = cenario.height / cenario.width;
+            const drawW = canvas.width;
+            const drawH = drawW * ratio;
+            const drawY = canvas.height - drawH;
+
+            ctx.drawImage(cenario, 0, drawY, drawW, drawH);
+        } else if (ground && !ground.isBroken && ground.complete) {
+            // Fallback for ground
+            const ratio = ground.height / ground.width;
+            const drawW = canvas.width;
+            const drawH = drawW * ratio;
+            const drawY = canvas.height - drawH;
+            
+            // Draw ground (tile or stretch it)
+            ctx.drawImage(ground, 0, drawY, drawW, drawH);
+        } else {
+            // Default floor fallback
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+            ctx.strokeStyle = '#444';
+            ctx.beginPath();
+            ctx.moveTo(0, GROUND_Y); ctx.lineTo(canvas.width, GROUND_Y);
+            ctx.stroke();
+        }
+        // --- End Scenario Drawing ---
+
+
+        // UI
+        document.getElementById('hp-disp').innerText = Math.floor(player.hp);
+        document.getElementById('max-hp-disp').innerText = player.maxHp;
+        document.getElementById('souls-disp').innerText = player.souls; // Update Souls UI
+
+        // Collect orbs
+        soulOrbs = soulOrbs.filter(o => o.active !== false);
+        soulOrbs.forEach(o => { o.update(); o.draw(); });
+
+        player.update();
+        player.draw();
+
+        wisps.forEach(w => { w.update(); w.draw(); });
+
+        if (enemiesToSpawnThisWave.length > 0 && frame % 60 === 0) spawnEnemy();
+
+        enemies = enemies.filter(e => e.active !== false);
+        enemies.forEach(e => { e.update(); e.draw(); });
+
+        projectiles = projectiles.filter(p => p.active);
+        projectiles.forEach(p => {
+            p.update();
+            p.draw();
+            if (p.isPlayer) {
+                enemies.forEach(e => {
+                    // Check collision with enemies (simplified circle/box check)
+                    const dist = Math.sqrt((p.x - (e.x+e.w/2))**2 + (p.y - (e.y+e.h/2))**2);
+                    if (dist < e.w/2 + p.r && !p.hits.includes(e.id)) {
+                        e.takeDamage(p.damage);
+                        p.hits.push(e.id);
+                        
+                        // Check if projectile should disappear
+                        let deactivate = true;
+
+                        if (p.isExplosive) {
+                            playSound('projExplode', false, 0.5); // Play explosion sound
+                            // Explosion logic: deal damage in a radius
+                            enemies.forEach(other => {
+                                if (other.id !== e.id) {
+                                    const explodeDist = Math.hypot(p.x - (other.x + other.w/2), p.y - (other.y + other.h/2));
+                                    if (explodeDist < 100) { // arbitrary explosion radius
+                                        other.takeDamage(p.damage * 0.5); // Half damage to neighbors
+                                    }
+                                }
+                            });
+                        } else if (p.isFrozenTip) {
+                            // Frozen Tip (Pierce) should NOT deactivate on hit, only on pierce running out.
+                            deactivate = false;
+                        } 
+                        
+                        // Handle pierce count (applies to all projectiles unless they were marked to deactivate above)
+                        if (deactivate) {
+                            if (p.pierce <= 0) {
+                                p.active = false;
+                            } else {
+                                p.pierce--;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+
+        // Effects
+        for (let i = effects.length - 1; i >= 0; i--) {
+            const e = effects[i];
+            if (e.type === 'lightning_strike') {
+                // Draw the thunderbolt sprite for a few milliseconds
+                const s = ASSETS.lightning;
+                if(s && !s.isBroken && s.complete) {
+                    // Draw sprite centered on the effect coordinates (target center)
+                    ctx.drawImage(s, e.x - 32, e.y - 128, 64, 256); 
+                } else {
+                    // Fallback to simple line draw
+                    ctx.strokeStyle = 'cyan';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(e.x, e.y - 100); 
+                    ctx.lineTo(e.x + (Math.random()*10-5), e.y + 100);
+                    ctx.stroke();
+                }
+            }
+            e.life--;
+            
+            if (e.life <= 0) {
+                // Damage application for Thunder Staff when the effect dies
+                if (e.type === 'lightning_strike') {
+                    const target = enemies.find(en => en.id === e.targetId);
+                    if (target) {
+                        target.takeDamage(e.damage);
+                    }
+                }
+                effects.splice(i, 1);
+            }
+        }
+
+        damageNumbers = damageNumbers.filter(d => d.life > 0);
+        damageNumbers.forEach(d => { d.update(); d.draw(); });
+        
+        drawCursor();
+        checkWaveEnd();
+    } else if (gameState === 'MENU') {
+        // Only draw the background during the menu state
+        drawMenuBackground();
+    }
+    gameLoopId = requestAnimationFrame(gameLoop);
+}
+
+// Start
+loadAssets(() => {
+    resize(); // Set initial GROUND_Y and perform initial menu draw
+});
+
+</script>
+</body>
+</html>
